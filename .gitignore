@@ -1,0 +1,6 @@
+build*/
+dist/
+*.obsplugin
+*.so
+*.apk
+.DS_Store

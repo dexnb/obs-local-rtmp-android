@@ -1,0 +1,131 @@
+name: Build OBS Local RTMP plugin
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build arm64-v8a .obsplugin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      QT_VERSION: 6.12.1
+      NDK_VERSION: 30.0.16248370
+      OBS_HOST_VERSION: 0.5.1
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install host tools
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build p7zip-full python3-pip curl xz-utils \
+            libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Qt 6.12.1 Android and host toolchain
+        run: |
+          set -euxo pipefail
+          python3 -m pip install --user aqtinstall
+          export PATH="$HOME/.local/bin:$PATH"
+          aqt install-qt all_os android "$QT_VERSION" android_arm64_v8a -O "$HOME/Qt"
+          aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$HOME/Qt"
+          test -f "$HOME/Qt/$QT_VERSION/android_arm64_v8a/lib/cmake/Qt6/Qt6Config.cmake"
+          test -x "$HOME/Qt/$QT_VERSION/gcc_64/bin/moc"
+
+      - name: Install NDK r30
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -path '*/bin/sdkmanager' -type f -print -quit)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "ndk;$NDK_VERSION"
+          test -f "$SDK_ROOT/ndk/$NDK_VERSION/build/cmake/android.toolchain.cmake"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Download OBS Android Plugin SDK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-delay 3 \
+            "https://github.com/Keee7/OBS-for-Android/releases/download/v${OBS_HOST_VERSION}/OBS-Android-plugin-sdk-arm64-v8a.tar.gz" \
+            -o "$RUNNER_TEMP/obs-plugin-sdk.tar.gz"
+          mkdir -p "$RUNNER_TEMP/obs-sdk"
+          tar -xzf "$RUNNER_TEMP/obs-plugin-sdk.tar.gz" -C "$RUNNER_TEMP/obs-sdk"
+          PACK_SCRIPT="$(find "$RUNNER_TEMP/obs-sdk" -path '*/tools/pack-obsplugin.py' -type f -print -quit)"
+          test -n "$PACK_SCRIPT"
+          SDK_DIR="$(dirname "$(dirname "$PACK_SCRIPT")")"
+          echo "OBS_SDK_DIR=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "OBS_SDK_PACK=$PACK_SCRIPT" >> "$GITHUB_ENV"
+
+      - name: Configure and build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          export QT_ANDROID_PREFIX="$HOME/Qt/$QT_VERSION/android_arm64_v8a"
+          export QT_HOST_PATH="$HOME/Qt/$QT_VERSION/gcc_64"
+          cmake -S . -B build-arm64 -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-29 \
+            -DANDROID_STL=c++_shared \
+            -DQT_HOST_PATH="$QT_HOST_PATH" \
+            -DCMAKE_FIND_ROOT_PATH="$QT_ANDROID_PREFIX;$OBS_SDK_DIR" \
+            -DCMAKE_PREFIX_PATH="$QT_ANDROID_PREFIX;$OBS_SDK_DIR"
+          cmake --build build-arm64 --parallel 4
+          test -f build-arm64/local-rtmp.so
+
+      - name: Package .obsplugin
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p dist
+          python3 "$OBS_SDK_PACK" \
+            --binary build-arm64/local-rtmp.so \
+            --data data \
+            --output dist/local-rtmp-1.0.0-arm64.obsplugin \
+            --plugin-id com.dexnb.localrtmp \
+            --display-name "Local RTMP Server" \
+            --version 1.0.0 \
+            --author dexnb \
+            --porter dexnb \
+            --repository "https://github.com/${{ github.repository }}"
+          ls -lh dist
+
+      - name: Verify package with the OBS plugin registry
+        shell: bash
+        run: |
+          set -euxo pipefail
+          git clone --depth=1 https://github.com/Keee7/OBS-for-Android-Plugins.git "$RUNNER_TEMP/obs-plugin-registry"
+          python3 "$RUNNER_TEMP/obs-plugin-registry/scripts/verify_plugin.py" \
+            --package dist/local-rtmp-1.0.0-arm64.obsplugin
+
+      - name: Upload plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-rtmp-obsplugin
+          path: dist/local-rtmp-1.0.0-arm64.obsplugin
+          if-no-files-found: error
+
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/local-rtmp-1.0.0-arm64.obsplugin
+          generate_release_notes: true
