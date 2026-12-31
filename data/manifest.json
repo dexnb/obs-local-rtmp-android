@@ -2,7 +2,7 @@
   "id": "com.dexnb.localrtmp",
   "name": "local-rtmp",
   "display_name": "本地 RTMP 服务",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "dexnb",
   "description": "插件内置 RTMP 服务端：OBS 可推流到本机 localhost/局域网，VLC 等设备可拉流观看，支持可变端口与一键复制链接。",
   "urls": {

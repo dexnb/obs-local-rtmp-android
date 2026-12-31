@@ -25,6 +25,8 @@
 #include <QNetworkInterface>
 #include <QPointer>
 #include <QPushButton>
+#include <QFrame>
+#include <QScrollArea>
 #include <QSettings>
 #include <QSpinBox>
 #include <QTimer>
@@ -89,6 +91,15 @@ QString findLanIPv4()
 			continue;
 
 		const QString ifaceName = iface.name().toLower();
+		if (ifaceName.startsWith(QStringLiteral("rmnet")) ||
+		    ifaceName.startsWith(QStringLiteral("ccmni")) ||
+		    ifaceName.startsWith(QStringLiteral("pdp")) ||
+		    ifaceName.startsWith(QStringLiteral("tun")) ||
+		    ifaceName.startsWith(QStringLiteral("ppp")) ||
+		    ifaceName.startsWith(QStringLiteral("dummy")) ||
+		    ifaceName.startsWith(QStringLiteral("sit")) ||
+		    ifaceName.startsWith(QStringLiteral("ip6tnl")))
+			continue;
 		const bool preferred = ifaceName.contains(QStringLiteral("wlan")) ||
 				       ifaceName.contains(QStringLiteral("wifi")) ||
 				       ifaceName.contains(QStringLiteral("eth")) ||
@@ -185,7 +196,19 @@ LocalRtmpDock::~LocalRtmpDock()
 
 void LocalRtmpDock::buildUi()
 {
-	auto *root = new QVBoxLayout(this);
+	auto *outer = new QVBoxLayout(this);
+	outer->setContentsMargins(0, 0, 0, 0);
+	outer->setSpacing(0);
+
+	auto *scroll = new QScrollArea(this);
+	scroll->setWidgetResizable(true);
+	scroll->setFrameShape(QFrame::NoFrame);
+	scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	auto *content = new QWidget(scroll);
+	scroll->setWidget(content);
+	outer->addWidget(scroll);
+
+	auto *root = new QVBoxLayout(content);
 	root->setContentsMargins(12, 10, 12, 10);
 	root->setSpacing(7);
 

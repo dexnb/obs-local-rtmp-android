@@ -100,10 +100,10 @@ jobs:
           python3 "$OBS_SDK_PACK" \
             --binary build-arm64/local-rtmp.so \
             --data data \
-            --output dist/local-rtmp-1.0.0-arm64.obsplugin \
+            --output dist/local-rtmp-1.0.1-arm64.obsplugin \
             --plugin-id com.dexnb.localrtmp \
             --display-name "Local RTMP Server" \
-            --version 1.0.0 \
+            --version 1.0.1 \
             --author dexnb \
             --porter dexnb \
             --repository "https://github.com/${{ github.repository }}"
@@ -115,18 +115,18 @@ jobs:
           set -euxo pipefail
           git clone --depth=1 https://github.com/Keee7/OBS-for-Android-Plugins.git "$RUNNER_TEMP/obs-plugin-registry"
           python3 "$RUNNER_TEMP/obs-plugin-registry/scripts/verify_plugin.py" \
-            --package dist/local-rtmp-1.0.0-arm64.obsplugin
+            --package dist/local-rtmp-1.0.1-arm64.obsplugin
 
       - name: Upload plugin artifact
         uses: actions/upload-artifact@v4
         with:
           name: local-rtmp-obsplugin
-          path: dist/local-rtmp-1.0.0-arm64.obsplugin
+          path: dist/local-rtmp-1.0.1-arm64.obsplugin
           if-no-files-found: error
 
       - name: Create GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/local-rtmp-1.0.0-arm64.obsplugin
+          files: dist/local-rtmp-1.0.1-arm64.obsplugin
           generate_release_notes: true

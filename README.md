@@ -17,7 +17,7 @@ OBS for Android 插件：把 Android 设备变成一个**内置 RTMP 服务端**
 
 ## 安装
 
-1. 下载 Release 中的 `local-rtmp-1.0.0-arm64.obsplugin`。
+1. 下载 Release 中的 `local-rtmp-1.0.1-arm64.obsplugin`。
 2. 在 OBS for Android 中打开 **☰ → 工具 → 插件管理器 → 导入插件**。
 3. 选择 `.obsplugin` 文件，确认安装并重启 OBS。
 4. 在“停靠窗口”里启用“本地 RTMP 服务”面板。
