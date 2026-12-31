@@ -141,6 +141,7 @@ private:
 	bool autoStart_ = true;
 	int port_ = kDefaultPort;
 	QString lastLanIp_;
+	QString errorText_;
 
 	QSpinBox *portSpin_ = nullptr;
 	QCheckBox *localOnlyCheck_ = nullptr;
@@ -361,12 +362,14 @@ void LocalRtmpDock::startServer()
 	if (!ok || !started) {
 		server_.reset();
 		running_ = false;
+		errorText_ = QStringLiteral("● 启动失败：端口 %1 可能被占用").arg(port_);
 		statusLabel_->setStyleSheet(QStringLiteral("color: #ff6b6b;"));
-		statusLabel_->setText(QStringLiteral("● 启动失败：端口 %1 可能被占用").arg(port_));
+		statusLabel_->setText(errorText_);
 		startStopButton_->setText(QStringLiteral("启动服务"));
 		return;
 	}
 	running_ = true;
+	errorText_.clear();
 	updateUrls();
 	refreshStatus();
 	startStopButton_->setText(QStringLiteral("停止服务"));
@@ -379,6 +382,7 @@ void LocalRtmpDock::stopServer()
 		server_.reset();
 	}
 	running_ = false;
+	errorText_.clear();
 	if (statusLabel_) {
 		statusLabel_->setStyleSheet(QStringLiteral("color: palette(mid);"));
 		statusLabel_->setText(QStringLiteral("○ 已停止"));
@@ -403,8 +407,13 @@ void LocalRtmpDock::refreshStatus()
 	if (!statusLabel_)
 		return;
 	if (!running_ || !server_) {
-		statusLabel_->setStyleSheet(QStringLiteral("color: palette(mid);"));
-		statusLabel_->setText(QStringLiteral("○ 已停止"));
+		if (!errorText_.isEmpty()) {
+			statusLabel_->setStyleSheet(QStringLiteral("color: #ff6b6b;"));
+			statusLabel_->setText(errorText_);
+		} else {
+			statusLabel_->setStyleSheet(QStringLiteral("color: palette(mid);"));
+			statusLabel_->setText(QStringLiteral("○ 已停止"));
+		}
 		return;
 	}
 
