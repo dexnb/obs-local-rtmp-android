@@ -1,0 +1,60 @@
+name: RTMP relay smoke test
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg g++ cmake ninja-build
+
+      - name: Compile host smoke server
+        run: |
+          g++ -std=c++20 -O2 -pthread \
+            -I third_party/rtmp-cpp/include \
+            third_party/rtmp-cpp/src/rtmp_server.cpp \
+            tests/rtmp_smoke.cpp \
+            -o "$RUNNER_TEMP/rtmp-smoke"
+
+      - name: Publish and play through the RTMP relay
+        shell: bash
+        run: |
+          set -euxo pipefail
+          "$RUNNER_TEMP/rtmp-smoke" >"$RUNNER_TEMP/rtmp-smoke.log" 2>&1 &
+          SERVER_PID=$!
+          cleanup() {
+            kill "$SERVER_PID" 2>/dev/null || true
+            wait "$SERVER_PID" 2>/dev/null || true
+            cat "$RUNNER_TEMP/rtmp-smoke.log" || true
+          }
+          trap cleanup EXIT
+
+          sleep 1
+          ffmpeg -hide_banner -loglevel warning -re \
+            -f lavfi -i "testsrc2=size=640x360:rate=30" \
+            -f lavfi -i "sine=frequency=1000:sample_rate=44100" \
+            -t 6 -c:v libx264 -preset ultrafast -tune zerolatency \
+            -pix_fmt yuv420p -c:a aac -b:a 128k -f flv \
+            "rtmp://127.0.0.1:19350/live/stream" &
+          PUBLISHER_PID=$!
+
+          sleep 2
+          timeout 8 ffmpeg -hide_banner -loglevel warning \
+            -i "rtmp://127.0.0.1:19350/live/stream" -t 3 -f null -
+
+          wait "$PUBLISHER_PID"
+          grep -q "RTMP_SMOKE_READY" "$RUNNER_TEMP/rtmp-smoke.log"
