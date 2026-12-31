@@ -292,8 +292,6 @@ QLineEdit *LocalRtmpDock::addUrlRow(QVBoxLayout *layout, const QString &label)
 	row->setSpacing(6);
 	auto *edit = new QLineEdit(this);
 	edit->setReadOnly(true);
-	edit->setTextInteractionFlags(Qt::TextSelectableByMouse |
-				      Qt::TextSelectableByKeyboard);
 	auto *copyButton = new QPushButton(QStringLiteral("复制"), this);
 	copyButton->setFixedWidth(58);
 	row->addWidget(edit, 1);
@@ -484,7 +482,7 @@ bool obs_module_load()
 	QTimer::singleShot(0, dock, [dock]() { dock->autoStartIfNeeded(); });
 
 	blog(LOG_INFO, "[local-rtmp] Loaded (ABI v%u)",
-	     obs_android_plugin_abi_version());
+	     (unsigned)OBS_ANDROID_PLUGIN_ABI_VERSION);
 	return true;
 }
 
